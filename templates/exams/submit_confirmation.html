@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm submission | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block shell_class %}exam-shell{% endblock %}
+{% block topbar_title %}Review submission{% endblock %}
+{% block content %}
+<dialog id="submit-dialog" class="confirm-dialog" open aria-labelledby="submit-title">
+  <section class="confirm-panel">
+    <p class="eyebrow">FINAL REVIEW</p>
+    <h1 id="submit-title">Submit {{ attempt.exam.title }}?</h1>
+    <p class="warning">You have saved answers for {{ answered_count }} of {{ question_count }} questions. {{ unanswered_count }} question(s) are unanswered. Unanswered questions may receive no marks. Final submission locks this attempt and cannot be undone.</p>
+    <div class="confirm-actions">
+      <form id="final-submit-form" method="post" action="{% url 'exams:submit_attempt' attempt.pk %}">{% csrf_token %}<button id="final-submit-button" type="submit" class="button-danger">Confirm final submission</button></form>
+      <a class="button button-outline" href="{% url 'exams:attempt' attempt.pk %}">Return to examination</a>
+    </div>
+    <p id="pending-save-warning" class="warning" role="status" aria-live="polite" hidden></p>
+  </section>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const dialog = document.getElementById('submit-dialog');
+    if (dialog && dialog.open && typeof dialog.showModal === 'function') {
+      dialog.close();
+      dialog.showModal();
+      dialog.addEventListener('cancel', event => event.preventDefault());
+    }
+    const key = 'cbt-pending-answers-{{ attempt.pk }}';
+    const form = document.getElementById('final-submit-form');
+    const button = document.getElementById('final-submit-button');
+    const warning = document.getElementById('pending-save-warning');
+    try {
+      const pending = JSON.parse(localStorage.getItem(key) || '{}');
+      const count = Object.keys(pending).length;
+      if (count) {
+        button.disabled = true;
+        warning.hidden = false;
+        warning.textContent = `${count} answer${count === 1 ? ' is' : 's are'} still awaiting server confirmation. Return to the examination and resolve the saves before submitting.`;
+      }
+    } catch (_) {
+      warning.hidden = false;
+      warning.textContent = 'Browser storage could not be checked. Return to the examination and confirm that all answers show as saved before submitting.';
+    }
+    form.addEventListener('submit', event => {
+      if (button.dataset.submitting === 'true') {
+        event.preventDefault();
+        return;
+      }
+      try {
+        if (Object.keys(JSON.parse(localStorage.getItem(key) || '{}')).length) {
+          event.preventDefault();
+          button.disabled = true;
+          warning.hidden = false;
+          warning.textContent = 'Submission paused because answers are still awaiting server confirmation. Return to the examination.';
+          return;
+        }
+      } catch (_) {
+        warning.hidden = false;
+        warning.textContent = 'Pending answers could not be checked. Confirm that every answer was saved before continuing.';
+      }
+      button.dataset.submitting = 'true';
+      button.disabled = true;
+      button.textContent = 'Submitting…';
+    });
+  })();
+</script>
+{% endblock %}

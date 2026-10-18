@@ -1,0 +1,32 @@
+:root { --admin-navy: #0d2039; --admin-blue: #245f9f; --admin-gold: #d0a34a; }
+body, #container { color: #233448; background: #f4f6f9; }
+#header { min-height: 68px; padding: 12px 24px; color: #fff; background: var(--admin-navy); box-shadow: 0 3px 12px rgb(8 23 43 / 12%); }
+#branding { display: flex; align-items: center; min-height: 42px; }
+#branding h1, #branding h1 a:link, #branding h1 a:visited, #site-name a { color: #fff; font-size: 15px; font-weight: 750; letter-spacing: .035em; }
+#site-name a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+#site-name img { width: 36px; height: 36px; border-radius: 7px; background: #fff; object-fit: contain; }
+#user-tools { padding-top: 10px; color: #d2deeb; font-size: 11px; }
+#user-tools a:link, #user-tools a:visited { color: #fff; }
+#user-tools a:hover { color: #acd0f6; }
+#content { max-width: 1500px; padding: 28px clamp(18px, 3vw, 42px); }
+#content h1 { color: #0d2039; font-size: 25px; font-weight: 760; letter-spacing: -.03em; }
+.module h2, .module caption, .inline-group h2 { padding: 10px 13px; color: #fff; background: #142d4c; font-size: 12px; letter-spacing: .035em; }
+div.breadcrumbs { padding: 10px 24px; color: #e9f1fa; background: #214d7d; font-size: 11px; }
+a:link, a:visited { color: var(--admin-blue); }
+a:focus, a:hover { color: #102d50; }
+.button, input[type="submit"], input[type="button"], .submit-row input, a.button { min-height: 32px; padding: 7px 12px; border: 1px solid var(--admin-navy); border-radius: 6px; color: #fff; background: var(--admin-navy); font-weight: 650; }
+.button.default, input[type="submit"].default, .submit-row input.default { background: var(--admin-blue); }
+div#changelist-filter { border: 1px solid #dfe6ee; border-radius: 8px; background: #fff; }
+div#changelist-filter h2 { color: #fff; background: var(--admin-navy); }
+#changelist table thead th { background: #edf2f7; }
+#changelist table tbody tr:hover { background: #f0f6fc; }
+fieldset, .module, #changelist, .submit-row, .inline-group { overflow: hidden; border: 1px solid #e0e6ed; border-radius: 9px; background-color: #fff; box-shadow: 0 2px 8px rgb(13 32 57 / 4%); }
+input, textarea, select, .vTextField { border: 1px solid #c8d2de; border-radius: 5px; }
+input:focus, textarea:focus, select:focus { border-color: #4f86c2; outline: 3px solid rgb(42 111 192 / 13%); }
+.messagelist li { border-radius: 6px; }
+@media (max-width: 700px) {
+  #header { padding: 10px 14px; }
+  #user-tools { float: none; padding: 8px 0 0; text-align: left; }
+  #content { padding: 16px 12px; }
+  #changelist table { min-width: 650px; }
+}

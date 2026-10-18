@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Sign in | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block shell_class %}auth-shell{% endblock %}
+{% block topbar_title %}Secure sign in{% endblock %}
+{% block main_class %}login-main{% endblock %}
+{% block content %}
+<section class="login-card" aria-labelledby="login-title">
+  <div class="login-brand-panel">
+    <img class="login-logo" src="{% static 'core/images/school-logo.png' %}" alt="THE LEGENDS SCHOOL logo" width="180" height="180">
+    <p class="eyebrow">THE LEGENDS SCHOOL</p>
+    <h2>Learning and assessment, in one place.</h2>
+    <p>Secure access to school examinations and academic records.</p>
+  </div>
+  <div class="login-form-panel">
+    <p class="eyebrow">CBT PORTAL</p>
+    <h1 id="login-title">Sign in to continue</h1>
+    <p>Students use their registration number. Staff may use their assigned username.</p>
+    {% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="id_username">Username or registration number</label>
+      {{ form.username }}
+      {% if form.username.errors %}<div class="errors" role="alert">{{ form.username.errors }}</div>{% endif %}
+      <label for="id_password">Password</label>
+      <div class="password-control">
+        {{ form.password }}
+        <button type="button" id="toggle-password" aria-label="Show password" aria-controls="id_password" aria-pressed="false">
+          <svg id="password-hidden-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg id="password-visible-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden>
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="m3 3 18 18" />
+          </svg>
+        </button>
+      </div>
+      {% if form.password.errors %}<div class="errors" role="alert">{{ form.password.errors }}</div>{% endif %}
+      <button type="submit">Sign in securely</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const passwordInput = document.getElementById("id_password");
+    const toggleButton = document.getElementById("toggle-password");
+    const hiddenIcon = document.getElementById("password-hidden-icon");
+    const visibleIcon = document.getElementById("password-visible-icon");
+    if (!passwordInput || !toggleButton || !hiddenIcon || !visibleIcon) return;
+
+    toggleButton.addEventListener("click", () => {
+      const willBeVisible = passwordInput.type !== "text";
+      passwordInput.type = willBeVisible ? "text" : "password";
+      hiddenIcon.hidden = willBeVisible;
+      visibleIcon.hidden = !willBeVisible;
+      const label = willBeVisible ? "Hide password" : "Show password";
+      toggleButton.setAttribute("aria-label", label);
+      toggleButton.setAttribute("aria-pressed", String(willBeVisible));
+    });
+  })();
+</script>
+{% endblock %}

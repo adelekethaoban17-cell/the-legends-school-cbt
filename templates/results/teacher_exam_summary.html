@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exam.title }} | Class performance{% endblock %}
+{% block topbar_title %}Class performance{% endblock %}
+{% block content %}
+<section class="summary-panel">
+  <h1>{{ exam.title }}</h1>
+  <p>{{ exam.assignment.subject.name }} · {{ exam.assignment.class_arm.code }}</p>
+  <section class="stats" aria-label="Class summary">
+    <div class="stat">Attempts<strong>{{ summary.attempt_count }}</strong></div>
+    <div class="stat">Published<strong>{{ summary.published_count }}</strong></div>
+    <div class="stat">Pass / Fail<strong>{{ summary.passed_count }} / {{ summary.failed_count }}</strong></div>
+    <div class="stat">Pass rate<strong>{% if summary.pass_rate is not None %}{{ summary.pass_rate }}%{% else %}—{% endif %}</strong></div>
+    <div class="stat">Average<strong>{% if summary.average_percentage is not None %}{{ summary.average_percentage }}%{% else %}—{% endif %}</strong></div>
+  </section>
+  <p class="screen-only summary-actions"><a class="button" href="{% url 'results:teacher_exam_csv' exam.pk %}">Download CSV</a><button type="button" onclick="window.print()">Print summary</button></p>
+  <h2>Student results</h2>
+  {% if results %}<div class="table-wrap"><table><thead><tr><th>Student</th><th>Registration</th><th>Marks</th><th>Percent</th><th>Outcome</th><th>Publication</th></tr></thead><tbody>
+    {% for result in results %}<tr><td>{{ result.attempt.student.user.get_full_name|default:result.attempt.student.user.username }}</td><td>{{ result.attempt.student.registration_number|default:"—" }}</td><td>{{ result.marks_awarded }}/{{ result.total_marks }}</td><td>{{ result.percentage }}%</td><td>{% if result.passed %}Pass{% else %}Fail{% endif %}</td><td>{% if result.is_published %}Published{% else %}Withheld{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p>No finalized attempts have been graded yet.</p>{% endif %}
+  <p><a href="{% url 'results:teacher_dashboard' %}">All assigned examinations</a></p>
+</section>
+{% endblock %}

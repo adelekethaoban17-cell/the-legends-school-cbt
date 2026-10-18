@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}My Exams | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}My examinations{% endblock %}
+{% block content %}
+<section class="teacher-exams panel" aria-labelledby="teacher-exams-title">
+  <div class="teacher-exams-heading">
+    <div>
+      <p class="eyebrow">TEACHING WORKSPACE</p>
+      <h1 id="teacher-exams-title">My examinations</h1>
+      <p>Exams linked to your teaching assignments.</p>
+    </div>
+    <a class="button" href="{% url 'exams:teacher_exam_create' %}">＋ Create examination</a>
+  </div>
+  {% for exam in exams %}
+    <article class="teacher-exam-row">
+      <h2>{{ exam.title }}</h2>
+      <p>{{ exam.assignment.subject.name }} · {{ exam.assignment.class_arm.code }} · {{ exam.assignment.term }}</p>
+      <p>Opens {{ exam.opens_at|date:"j M Y, H:i" }} · Closes {{ exam.closes_at|date:"j M Y, H:i" }}</p>
+      <div class="teacher-exam-actions">
+        <span class="status-badge {% if exam.status == 'draft' %}warning{% elif exam.status == 'published' %}success{% else %}info{% endif %}">{{ exam.get_status_display }}</span>
+        {% if exam.status == "draft" %}<a class="button button-small secondary" href="{% url 'exams:teacher_exam_edit' exam.pk %}">Edit draft</a>{% endif %}
+        {% if exam.status != "draft" %}<a class="button button-small secondary" href="{% url 'results:teacher_exam_summary' exam.pk %}">View results</a>{% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <div class="empty"><strong>No examinations yet</strong>Create an examination for one of your assigned classes to get started.</div>
+  {% endfor %}
+  <p class="back-link"><a href="{% url 'accounts:teacher_dashboard' %}">← Back to teacher dashboard</a></p>
+</section>
+{% endblock %}

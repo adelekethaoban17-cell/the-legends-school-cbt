@@ -1,0 +1,11 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}"><img src="{% static 'core/images/school-logo.png' %}" alt="" width="32" height="32"> THE LEGENDS SCHOOL · Administration</a></div>
+{% endblock %}
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'core/css/admin-school.css' %}">
+{% endblock %}

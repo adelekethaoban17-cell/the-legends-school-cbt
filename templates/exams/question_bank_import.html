@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Import question bank CSV | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Question bank import{% endblock %}
+{% block content %}
+<section class="import-panel">
+  <h1>Import question bank CSV</h1>
+  <p>Choose the subject and class level for every question in this file. Teachers can import only into an assigned subject and class level.</p>
+  <p>Upload a UTF-8 <code>.csv</code> file up to 1 MB with no more than {{ max_import_rows }} question rows. Images are not imported; attach images to questions individually after import.</p>
+  <p>Use the <a href="{% url 'exams:question_bank_import_template' %}">downloadable CSV template</a>. Required headers, in any order:</p>
+  <p><code>topic, difficulty, question_text, option_a, option_b, option_c, option_d, correct_option, default_marks</code></p>
+  <p>Difficulty is <code>easy</code>, <code>medium</code>, or <code>hard</code>. Correct option is A–D. Marks must be a whole number from 1 to 100. Topic is limited to 80 characters, options to 500 each, and question text to 10,000 characters. Preview checks every row; nothing is saved until you confirm.</p>
+  {% if preview_error %}<p class="preview-error" role="alert">{{ preview_error }}</p>{% endif %}
+  {% if form.non_field_errors %}<div class="import-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="import-field">
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.help_text %}<p class="import-help">{{ field.help_text }}</p>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="import-actions">
+      <button type="submit" name="action" value="preview">Preview CSV</button>
+      <a class="button" href="{% url 'exams:question_bank' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

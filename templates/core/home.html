@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block shell_class %}auth-shell{% endblock %}
+{% block topbar_title %}School examination portal{% endblock %}
+{% block main_class %}home-main{% endblock %}
+{% block content %}
+<section class="welcome" aria-labelledby="welcome-title">
+  {% load static %}<img class="welcome-logo" src="{% static 'core/images/school-logo.png' %}" alt="" width="82" height="82">
+  <p class="eyebrow">THE LEGENDS SCHOOL · EXAMINATION SERVICES</p>
+  <h1 id="welcome-title">A trusted place to learn, assess and progress.</h1>
+  <div class="rule" aria-hidden="true"></div>
+  <p>Access scheduled computer-based examinations, manage school assessments and review results released by the school.</p>
+  <div class="welcome-actions"><a class="button" href="{% url 'accounts:login' %}">Sign in to the portal →</a><span class="muted">Students sign in with their registration number.</span></div>
+</section>
+{% endblock %}

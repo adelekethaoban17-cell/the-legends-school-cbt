@@ -1,0 +1,104 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="THE LEGENDS SCHOOL computer-based testing portal.">
+  <title>{% block title %}THE LEGENDS SCHOOL CBT{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'core/css/school.css' %}">
+  {% block styles %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="app-shell {% block shell_class %}{% endblock %}">
+    {% if request.user.is_authenticated %}
+    <aside class="app-sidebar" aria-label="School portal navigation">
+      <a class="sidebar-brand" href="{% url 'home' %}">
+        <img src="{% static 'core/images/school-logo.png' %}" alt="" width="46" height="46">
+        <span><strong>THE LEGENDS</strong><small>School CBT Portal</small></span>
+      </a>
+      <button class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="sidebar-navigation">
+        <span class="mobile-nav-toggle-icon" aria-hidden="true">☰</span><span class="mobile-nav-toggle-label">Menu</span>
+      </button>
+      <div class="sidebar-navigation" id="sidebar-navigation">
+      {% if request.user.is_superuser or request.user.profile.role == "administrator" %}
+        <p class="nav-caption">ADMINISTRATION</p>
+        <nav class="side-nav" aria-label="Administrator navigation">
+          <a class="{% if request.resolver_match.url_name == 'administrator_dashboard' %}is-active{% endif %}" href="{% url 'accounts:administrator_dashboard' %}"><span class="nav-icon" aria-hidden="true">⌂</span>Overview</a>
+          <a href="{% url 'accounts:bulk_student_registration' %}"><span class="nav-icon" aria-hidden="true">＋</span>Bulk registration</a>
+          <a href="{% url 'admin:auth_user_changelist' %}"><span class="nav-icon" aria-hidden="true">◎</span>Students &amp; staff</a>
+          <a href="{% url 'admin:academics_academicsession_changelist' %}"><span class="nav-icon" aria-hidden="true">▦</span>Sessions &amp; terms</a>
+          <a href="{% url 'admin:academics_classarm_changelist' %}"><span class="nav-icon" aria-hidden="true">▤</span>Classes</a>
+          <a href="{% url 'admin:academics_subject_changelist' %}"><span class="nav-icon" aria-hidden="true">◈</span>Subjects</a>
+          <a href="{% url 'admin:academics_teacherassignment_changelist' %}"><span class="nav-icon" aria-hidden="true">⇄</span>Teacher assignments</a>
+          <a href="{% url 'admin:academics_studentenrollment_changelist' %}"><span class="nav-icon" aria-hidden="true">↗</span>Enrollments</a>
+          <a href="{% url 'admin:exams_exam_changelist' %}"><span class="nav-icon" aria-hidden="true">▣</span>Examinations</a>
+          <a href="{% url 'admin:results_result_changelist' %}"><span class="nav-icon" aria-hidden="true">▥</span>Results</a>
+        </nav>
+      {% elif request.user.profile.role == "teacher" %}
+        <p class="nav-caption">TEACHING</p>
+        <nav class="side-nav" aria-label="Teacher navigation">
+          <a class="{% if request.resolver_match.url_name == 'teacher_dashboard' %}is-active{% endif %}" href="{% url 'accounts:teacher_dashboard' %}"><span class="nav-icon" aria-hidden="true">⌂</span>Overview</a>
+          <a href="{% url 'exams:teacher_exams' %}"><span class="nav-icon" aria-hidden="true">▣</span>My examinations</a>
+          <a href="{% url 'exams:question_bank' %}"><span class="nav-icon" aria-hidden="true">▤</span>Question bank</a>
+          <a href="{% url 'results:teacher_dashboard' %}"><span class="nav-icon" aria-hidden="true">▥</span>Class results</a>
+        </nav>
+      {% else %}
+        <p class="nav-caption">STUDENT PORTAL</p>
+        <nav class="side-nav" aria-label="Student navigation">
+          <a class="{% if request.resolver_match.url_name == 'student_dashboard' %}is-active{% endif %}" href="{% url 'accounts:student_dashboard' %}"><span class="nav-icon" aria-hidden="true">⌂</span>My dashboard</a>
+          <a href="{% url 'results:student_results' %}"><span class="nav-icon" aria-hidden="true">▥</span>My results</a>
+        </nav>
+      {% endif %}
+      <div class="sidebar-bottom">
+        <span class="sidebar-bottom-mark" aria-hidden="true">TLS</span>
+        <span><strong>THE LEGENDS SCHOOL</strong><small>Examination services</small></span>
+      </div>
+      </div>
+    </aside>
+    {% endif %}
+
+    <div class="app-main-area">
+      <header class="app-topbar">
+        <div class="topbar-context">
+          {% if request.user.is_authenticated %}
+            <span class="topbar-kicker">SCHOOL CBT</span>
+            <h1>{% block topbar_title %}Examination management{% endblock %}</h1>
+          {% else %}
+            <a class="public-brand" href="{% url 'home' %}"><img src="{% static 'core/images/school-logo.png' %}" alt="" width="34" height="34">THE LEGENDS SCHOOL CBT</a>
+          {% endif %}
+        </div>
+        <div class="topbar-actions">
+          {% if request.user.is_authenticated %}
+            {% block header_actions %}{% endblock %}
+            <div class="user-chip"><span class="user-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span><span class="user-chip-name">{{ request.user.get_full_name|default:request.user.username }}</span></div>
+            <form class="header-logout" method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="button button-outline">Sign out</button></form>
+          {% else %}
+            {% if request.resolver_match.url_name != "login" %}<a class="button button-outline" href="{% url 'accounts:login' %}">Student &amp; staff sign in</a>{% endif %}
+          {% endif %}
+        </div>
+      </header>
+      <main class="site-main {% block main_class %}{% endblock %}">
+        {% if messages %}<div class="message-stack" aria-live="polite">{% for message in messages %}<div class="message message-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>{% endfor %}</div>{% endif %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="site-footer">&copy; {% now "Y" %} THE LEGENDS SCHOOL <span>·</span> Computer-Based Testing</footer>
+    </div>
+  </div>
+  {% if request.user.is_authenticated %}
+  <script>
+    (() => {
+      const toggle = document.querySelector('.mobile-nav-toggle');
+      const navigation = document.getElementById('sidebar-navigation');
+      if (!toggle || !navigation) return;
+      toggle.addEventListener('click', () => {
+        const expanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!expanded));
+        navigation.classList.toggle('is-open', !expanded);
+      });
+    })();
+  </script>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

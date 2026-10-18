@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Question bank | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Question bank{% endblock %}
+{% block content %}
+<section class="bank-panel">
+  <div class="bank-heading">
+    <div>
+      <h1>Question bank</h1>
+      <p>Reusable questions are available for the subjects and class levels assigned to you.</p>
+    </div>
+    <a class="button" href="{% url 'exams:question_bank_create' %}">Add a question</a>
+    <a class="button" href="{% url 'exams:question_bank_import' %}">Import CSV</a>
+  </div>
+  {% for message in messages %}
+    <p class="notice{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</p>
+  {% endfor %}
+  {% for question in questions %}
+    <article class="bank-row">
+      <h2>{{ question.subject.name }} · {{ question.class_level.code }} · {{ question.topic }}</h2>
+      <p>{{ question.get_difficulty_display }} · {{ question.default_marks }} mark{{ question.default_marks|pluralize }}</p>
+      <p>{{ question.question_text }}</p>
+      <ol type="A">
+        <li>{{ question.option_a }}</li>
+        <li>{{ question.option_b }}</li>
+        <li>{{ question.option_c }}</li>
+        <li>{{ question.option_d }}</li>
+      </ol>
+      <p>Correct answer: {{ question.correct_option }}</p>
+      {% if question.image %}<p><a href="{{ question.image.url }}">View attached image</a></p>{% endif %}
+      <div class="bank-actions">
+        <a class="button" href="{% url 'exams:question_bank_edit' question.pk %}">Edit</a>
+        <a class="button" href="{% url 'exams:question_bank_delete' question.pk %}">Delete</a>
+      </div>
+    </article>
+  {% empty %}
+    <p>No questions are in your assigned subjects and class levels yet.</p>
+  {% endfor %}
+  <p><a href="{% url 'accounts:teacher_dashboard' %}">Back to teacher dashboard</a></p>
+</section>
+{% endblock %}

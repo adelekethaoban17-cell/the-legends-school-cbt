@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Student dashboard | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Student portal{% endblock %}
+{% block content %}
+<div class="dashboard-intro student-intro">
+  <div><p class="eyebrow">STUDENT DASHBOARD</p><h1>Welcome, {{ request.user.first_name|default:request.user.username }}</h1><p>Here is your class placement, examination schedule and released results.</p></div>
+  <div class="intro-aside student-reg">REGISTRATION NUMBER<strong>{{ request.user.profile.registration_number|default:request.user.username }}</strong></div>
+</div>
+
+<section class="stats student-stats" aria-label="Your school portal summary">
+  <article class="stat-card"><span class="stat-label">Active class placements</span><strong class="stat-value">{{ dashboard_counts.enrollments }}</strong><span class="stat-foot">For the current academic term</span></article>
+  <article class="stat-card"><span class="stat-label">Open examinations</span><strong class="stat-value">{{ dashboard_counts.available }}</strong><span class="stat-foot">Available to start or resume now</span></article>
+  <article class="stat-card"><span class="stat-label">Upcoming</span><strong class="stat-value">{{ dashboard_counts.upcoming }}</strong><span class="stat-foot">Scheduled to open later</span></article>
+  <article class="stat-card"><span class="stat-label">Recent activity</span><strong class="stat-value">{{ recent_attempts|length }}</strong><span class="stat-foot">Finalized attempts shown below</span></article>
+</section>
+
+<section class="panel student-placement" aria-labelledby="enrollment-heading">
+  <div class="panel-heading"><div><p class="eyebrow">ACADEMIC PLACEMENT</p><h2 id="enrollment-heading">Your active class enrollment</h2></div></div>
+  <div class="placement-list">
+    {% for enrollment in enrollments %}
+      <article class="placement-card"><span class="placement-class">{{ enrollment.class_arm.code }}</span><span class="placement-detail"><strong>{{ enrollment.term.session.name }}</strong><small>{{ enrollment.term.get_number_display }}</small></span><span class="status-badge success">Active enrollment</span></article>
+    {% empty %}<div class="empty"><strong>No active class enrollment</strong>Please contact the school office so your class placement can be confirmed.</div>{% endfor %}
+  </div>
+</section>
+
+<section aria-labelledby="available-exams">
+  <div class="section-heading"><div><p class="eyebrow">READY WHEN YOU ARE</p><h2 id="available-exams">Available examinations</h2></div><span class="status-badge info">{{ dashboard_counts.available }} open</span></div>
+  {% for exam in exams %}
+    <article class="student-exam-card">
+      <div class="student-exam-main"><span class="exam-subject-mark" aria-hidden="true">{{ exam.assignment.subject.code|slice:":2" }}</span><div><h3>{{ exam.title }}</h3><p>{{ exam.assignment.subject.name }} <span>·</span> {{ exam.assignment.class_arm.code }} <span>·</span> {{ exam.assignment.term }}</p><span class="exam-detail-line">{{ exam.duration_minutes }} minute duration <span>·</span> closes {{ exam.closes_at|date:"j M, H:i" }}</span></div></div>
+      <div class="student-exam-action">{% if exam.student_attempt_id %}<span class="status-badge warning">In progress</span><a class="button" href="{% url 'exams:instructions' exam.pk %}">Resume examination →</a>{% else %}<span class="status-badge success">Open now</span><a class="button" href="{% url 'exams:instructions' exam.pk %}">Start examination →</a>{% endif %}</div>
+    </article>
+  {% empty %}<div class="empty exam-empty"><strong>No examinations are open right now</strong>Published examinations for your class will appear here during their scheduled window. Check the upcoming schedule below.</div>{% endfor %}
+</section>
+
+<section aria-labelledby="upcoming-exams-heading">
+  <div class="section-heading"><div><p class="eyebrow">PLAN AHEAD</p><h2 id="upcoming-exams-heading">Upcoming examinations</h2></div></div>
+  {% if upcoming_exams %}<div class="table-wrap"><table><thead><tr><th>Examination</th><th>Subject &amp; class</th><th>Opens</th><th>Duration</th><th>Status</th></tr></thead><tbody>
+    {% for exam in upcoming_exams %}<tr><td><strong>{{ exam.title }}</strong></td><td>{{ exam.assignment.subject.name }}<br><span class="muted">{{ exam.assignment.class_arm.code }} · {{ exam.assignment.term }}</span></td><td>{{ exam.opens_at|date:"D, j M Y, H:i" }}</td><td>{{ exam.duration_minutes }} min</td><td><span class="status-badge">Scheduled</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty"><strong>No upcoming examinations</strong>There are no future examinations scheduled for your active enrollment.</div>{% endif %}
+</section>
+
+<div class="dashboard-grid student-history-grid">
+  <section class="panel" aria-labelledby="recent-attempts-heading">
+    <div class="panel-heading"><div><p class="eyebrow">YOUR HISTORY</p><h2 id="recent-attempts-heading">Recent exam activity</h2></div></div>
+    {% for attempt in recent_attempts %}
+      <article class="history-row"><span class="history-date">{{ attempt.submitted_at|date:"j M" }}</span><span class="history-copy"><strong>{{ attempt.exam.title }}</strong><small>{{ attempt.exam.assignment.subject.name }} · {{ attempt.exam.assignment.class_arm.code }}</small></span><span class="status-badge {% if attempt.status == 'submitted' %}success{% elif attempt.status == 'expired' %}warning{% else %}danger{% endif %}">{{ attempt.get_status_display }}</span></article>
+    {% empty %}<div class="empty">Your finalized examination attempts will appear here.</div>{% endfor %}
+  </section>
+  <section class="panel" aria-labelledby="recent-results-heading">
+    <div class="panel-heading"><div><p class="eyebrow">RELEASED BY THE SCHOOL</p><h2 id="recent-results-heading">Recent results</h2></div><a href="{% url 'results:student_results' %}">All results →</a></div>
+    {% for result in recent_results %}
+      <a class="result-row-link" href="{% url 'results:student_result_detail' result.pk %}"><span class="result-row-copy"><strong>{{ result.attempt.exam.title }}</strong><small>{{ result.attempt.exam.assignment.subject.name }} · {{ result.published_at|date:"j M Y" }}</small></span><span class="result-score-chip">{{ result.percentage }}%</span></a>
+    {% empty %}<div class="empty">No examination results have been released to you yet.</div>{% endfor %}
+  </section>
+</div>
+{% endblock %}

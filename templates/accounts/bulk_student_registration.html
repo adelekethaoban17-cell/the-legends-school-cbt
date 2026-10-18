@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk student registration | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Bulk student registration{% endblock %}
+{% block content %}
+<section class="registration-panel">
+  <h1>Bulk student registration</h1>
+  <p>Upload a CSV, review every row, then confirm. Each new student gets a username matching their registration number, an active enrollment, and an initial password made from their surname in lowercase. The password is case-sensitive.</p>
+  <div class="message message-warning" role="note"><strong>Password security:</strong> surnames are predictable. Share passwords privately, monitor account activity, and restrict this portal to the school network. The school should plan to move to individually assigned credentials.</div>
+
+  {% if result %}
+    <h2>Import finished</h2>
+    <p>Class: {{ selected_class_arm }} · Term: {{ selected_term }}</p>
+    <ul>
+      <li>Accounts created: {{ result.created_accounts }}</li>
+      <li>Enrollments created: {{ result.created_enrollments }}</li>
+      <li>Existing or duplicate rows skipped: {{ result.skipped_duplicates }}</li>
+      <li>Failed rows: {{ result.failed_rows }}</li>
+    </ul>
+    {% if report_id %}<p><a class="button" href="{% url 'accounts:bulk_student_registration_error_report' report_id %}">Download error report</a></p>{% endif %}
+    <p><a class="button" href="{% url 'accounts:bulk_student_registration' %}">Import another CSV</a></p>
+  {% elif preview_mode %}
+    <h2>Review before importing</h2>
+    <p>Valid rows will be imported when you confirm. Rows marked duplicate will be skipped. Rows with errors will not be imported.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>CSV row</th><th>First name</th><th>Surname</th><th>Registration number</th><th>Review</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="{% if row.errors %}{% if row.duplicate %}row-duplicate{% else %}row-error{% endif %}{% endif %}">
+              <td>{{ row.line }}</td><td>{{ row.first_name }}</td><td>{{ row.surname }}</td><td>{{ row.registration_number }}</td>
+              <td>{% if row.errors %}{% for error in row.errors %}<div>{{ error }}</div>{% endfor %}{% else %}Ready{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="import">
+      <input type="hidden" name="preview_token" value="{{ preview_token }}">
+      <button type="submit">Confirm import</button>
+      <a class="button" href="{% url 'accounts:bulk_student_registration' %}">Cancel</a>
+    </form>
+  {% else %}
+    <h2>Choose a class and term</h2>
+    <p>Use a UTF-8 CSV with exactly these headings: <code>first_name,surname,registration_number</code>. Download the <a href="{% url 'accounts:bulk_student_registration_template' %}">sample CSV template</a>. The file may be up to 1 MB and contain up to {{ max_rows|default:"500" }} student rows.</p>
+    <p class="help">Names are trimmed, repeated spaces are collapsed, and names are converted to title case. Registration numbers are trimmed and converted to uppercase. Existing accounts are never changed. Check the preview before confirming.</p>
+    {% if form.non_field_errors %}<div class="errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <label for="id_class_arm">Class arm</label>{{ form.class_arm }}{{ form.class_arm.errors }}
+      <label for="id_term">Academic term</label>{{ form.term }}{{ form.term.errors }}
+      <label for="id_csv_file">Student CSV file</label>{{ form.csv_file }}{{ form.csv_file.errors }}
+      <button type="submit">Preview CSV</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,7 @@
+-r requirements.txt
+
+# Production-only database, shared cache, and WSGI server dependencies.
+# Reviewed for Python 3.13 and the current Django 5.2 LTS line.
+psycopg[binary]==3.3.6
+redis==8.1.0
+gunicorn==26.2.0

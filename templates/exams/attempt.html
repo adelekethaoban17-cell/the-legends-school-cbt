@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+
+{% block title %}{{ attempt.exam.title }} | CBT{% endblock %}
+{% block shell_class %}exam-shell{% endblock %}
+{% block topbar_title %}Exam in progress{% endblock %}
+{% block header_actions %}<span class="timer">Time remaining: <span id="countdown">--:--</span></span>{% endblock %}
+{% block content %}
+  <header class="exam-heading">
+    <div><p class="eyebrow">DIGITAL EXAMINATION HALL</p><h2>{{ attempt.exam.title }}</h2><p>{{ attempt.exam.assignment.subject.name }} <span>·</span> {{ attempt.exam.assignment.class_arm.code }} <span>·</span> {{ attempt.exam.assignment.term }}</p><p class="exam-student-detail"><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><span>Registration number: {{ request.user.profile.registration_number|default:request.user.username }}</span></p></div>
+    <span class="status-badge info">Attempt in progress</span>
+  </header>
+  <section class="exam-progress-panel" aria-label="Answer progress">
+    <div class="exam-progress-meta"><label class="progress-label" for="exam-progress">Answers saved on server</label><span><strong id="saved-count" data-count="{{ answered_count }}">{{ answered_count }}</strong> of {{ question_rows|length }}</span></div>
+    <progress id="exam-progress" value="{{ answered_count }}" max="{{ question_rows|length }}">{{ answered_count }} of {{ question_rows|length }}</progress>
+  </section>
+  <p id="save-summary" class="save-summary" role="status" aria-live="polite" tabindex="-1">All changes are saved on the server.</p>
+  <div class="deadline" id="deadline-message" role="status">Time is up. The server is checking and finalizing your attempt. Answers not confirmed as saved before the deadline may be lost. Keep this page open while submission is processed.</div>
+  <div class="exam-layout">
+      <section class="exam-content" aria-label="Examination questions">
+        {% for row in question_rows %}
+          <article class="question" id="question-{{ row.question.pk }}" data-question-id="{{ row.question.pk }}" data-question-index="{{ forloop.counter0 }}">
+            <span class="question-count">Question {{ forloop.counter }} of {{ question_rows|length }}</span><h2 id="question-heading-{{ row.question.pk }}" tabindex="-1">{{ row.question.question_text }}</h2>{% if row.question.image %}<img class="question-image" src="{{ row.question.image.url }}" alt="Image accompanying question {{ forloop.counter }}">{% endif %}<p class="question-prompt">Select the best answer below.</p>
+            <form class="answer-form" method="post" action="{% url 'exams:save_answer' attempt.pk row.question.pk %}" data-question="{{ row.question.pk }}" data-answer-version="{{ row.answer_version|default:0 }}" data-confirmed="{% if row.selected %}true{% else %}false{% endif %}">
+              {% csrf_token %}<input type="hidden" name="answer_version" value="{{ row.answer_version|default:0 }}"><input type="hidden" name="save_token" value=""><fieldset><legend>Choose one option</legend>
+                {% for option in row.options %}
+                  <label class="option"><input type="radio" name="selected_option" value="{{ option.0 }}" {% if row.selected == option.0 %}checked{% endif %}> <span class="option-letter" aria-hidden="true">{{ option.0 }}</span><span>{{ option.1 }}</span></label>
+                {% endfor %}
+              </fieldset><div class="answer-actions"><button type="submit" class="secondary">Save answer</button><span class="save-status" role="status" aria-live="polite" data-state="{% if row.selected %}saved{% else %}idle{% endif %}">{% if row.selected %}Saved on the server.{% endif %}</span></div>
+            </form>
+            <form class="review-form" method="post" action="{% url 'exams:mark_question_for_review' attempt.pk row.question.pk %}">
+              {% csrf_token %}<input type="hidden" name="marked" value="{% if row.marked_for_review %}false{% else %}true{% endif %}">
+              <button class="secondary" type="submit" aria-pressed="{% if row.marked_for_review %}true{% else %}false{% endif %}">{% if row.marked_for_review %}Remove review flag{% else %}Flag for review{% endif %}</button>
+            </form>
+          </article>
+        {% empty %}<p>No questions are available. Contact a school administrator.</p>{% endfor %}
+        <div class="submit-panel exam-bottom-bar"><button type="button" id="prev-question" class="secondary">← Previous</button><p id="question-position" class="status">Question 1 of {{ question_rows|length }}</p><button type="button" id="next-question" class="secondary">Next →</button><a id="review-submit" class="button submit-link" href="{% url 'exams:submit_confirmation' attempt.pk %}">Submit examination</a></div>
+      </section>
+      <aside class="nav-panel question-nav-card" aria-label="Question navigation"><h2>Question navigator</h2><p>Select a number to move directly to that question.</p><div class="qnav" role="list" aria-label="Question status and navigation">
+        {% for row in question_rows %}<button type="button" role="listitem" class="{% if row.selected %}answered{% else %}unanswered{% endif %} {% if row.marked_for_review %}review{% endif %}" data-question-id="{{ row.question.pk }}" data-question-index="{{ forloop.counter0 }}" aria-label="Question {{ row.question.order }}{% if row.selected %}, answered{% else %}, unanswered{% endif %}{% if row.marked_for_review %}, marked for review{% endif %}">{{ row.question.order }}</button>{% endfor %}
+      </div><ul class="legend"><li>Green: answered</li><li>Grey: unanswered</li><li>Gold: flagged for review</li></ul><p class="status">Your answers save to the server as you work. You can return to any question before final submission.</p></aside>
+    </div>
+  <form id="timeout-form" method="post" action="{% url 'exams:timeout_attempt' attempt.pk %}" hidden>{% csrf_token %}</form>
+{% endblock %}
+{% block scripts %}
+  <script>
+    (() => {
+      const secondsFromServer = {{ remaining_seconds }};
+      const clock = document.getElementById('countdown');
+      const notice = document.getElementById('deadline-message');
+      const timeoutForm = document.getElementById('timeout-form');
+      const summary = document.getElementById('save-summary');
+      const savedCount = document.getElementById('saved-count');
+      const progress = document.getElementById('exam-progress');
+      const reviewLink = document.getElementById('review-submit');
+      const pendingKey = `cbt-pending-answers-{{ attempt.pk }}`;
+      const loginUrl = '{% url "accounts:login" %}';
+      let memoryPending = {};
+      let storageAvailable = true;
+      let attemptEnded = false;
+      let terminalMessage = '';
+      let sent = false;
+      let timeoutRetryDelay = 1000;
+      let retryDelay = 1000;
+      const pending = () => {
+        try {
+          const stored = localStorage.getItem(pendingKey);
+          if (stored !== null) memoryPending = JSON.parse(stored) || {};
+        } catch (_) { storageAvailable = false; }
+        return memoryPending;
+      };
+      const setStatus = (el, state, text) => {
+        if (!el) return;
+        el.dataset.state = state;
+        if (text !== undefined) el.textContent = text;
+      };
+      const updateSummary = () => {
+        const count = Object.keys(pending()).length;
+        let message;
+        if (terminalMessage) {
+          summary.dataset.state = 'error';
+          message = terminalMessage;
+        } else if (count) {
+          summary.dataset.state = 'pending';
+          message = `${count} answer${count === 1 ? ' is' : 's are'} awaiting server confirmation. Keep this page open; submission is paused until saves finish.`;
+        } else if (!storageAvailable) {
+          summary.dataset.state = 'error';
+          message = 'Browser storage is unavailable. Pending answers cannot be recovered after a refresh or leaving this page. Keep this page open and verify each answer is saved.';
+        } else {
+          summary.dataset.state = 'saved';
+          message = 'All changes are saved on the server.';
+        }
+        if (summary.textContent !== message) summary.textContent = message;
+      };
+      const storePending = values => {
+        memoryPending = values;
+        try { localStorage.setItem(pendingKey, JSON.stringify(values)); }
+        catch (_) { storageAvailable = false; }
+        updateSummary();
+      };
+      const newToken = () => {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+          const random = Math.random() * 16 | 0;
+          return (character === 'x' ? random : (random & 3 | 8)).toString(16);
+        });
+      };
+      const makeRecord = (option, version) => ({option, expectedVersion: version, token: newToken()});
+      const navButton = questionId => document.querySelector(`.qnav [data-question-id="${questionId}"]`);
+      const labelNav = (button, answered, review) => {
+        if (!button) return;
+        const number = button.textContent.trim();
+        button.setAttribute('aria-label', `Question ${number}${answered ? ', answered' : ', unanswered'}${review ? ', marked for review' : ''}`);
+      };
+      const markAnswered = questionId => {
+        const button = navButton(questionId);
+        if (!button) return;
+        button.classList.add('answered');
+        button.classList.remove('unanswered');
+        labelNav(button, true, button.classList.contains('review'));
+      };
+      const clearRecord = (form, record, version) => {
+        const values = pending();
+        if (values[form.dataset.question] && values[form.dataset.question].token === record.token) {
+          delete values[form.dataset.question];
+        }
+        form.dataset.answerVersion = String(version);
+        form.querySelector('[name="answer_version"]').value = String(version);
+        if (form.dataset.wasConfirmed !== 'true') {
+          savedCount.dataset.count = String(Number(savedCount.dataset.count || 0) + 1);
+          savedCount.textContent = savedCount.dataset.count;
+          form.dataset.wasConfirmed = 'true';
+        }
+        if (progress) progress.value = Number(savedCount.dataset.count || 0);
+        markAnswered(form.dataset.question);
+        setStatus(form.querySelector('.save-status'), 'saved', 'Saved on the server.');
+        form._retryAnnounced = false;
+        retryDelay = 1000;
+        storePending(values);
+      };
+      const scheduleRetry = (form, record) => {
+        form._retryRecord = record;
+        if (!form._retryAnnounced) {
+          setStatus(form.querySelector('.save-status'), 'pending', 'Save interrupted. Retrying automatically; your latest answer is still pending.');
+          form._retryAnnounced = true;
+        }
+        if (form._retryTimer || attemptEnded) return;
+        const delay = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, 15000);
+        form._retryTimer = window.setTimeout(() => {
+          form._retryTimer = null;
+          sendNext(form);
+        }, delay);
+      };
+      const sendNext = form => {
+        if (form._inFlight || form._retryTimer || attemptEnded) return;
+        const isRetry = Boolean(form._retryRecord);
+        const record = isRetry ? form._retryRecord : form._queuedRecord;
+        form._retryRecord = null;
+        if (!isRetry) form._queuedRecord = null;
+        if (!record) return;
+        form._inFlight = true;
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+        const body = new FormData(form);
+        body.set('selected_option', record.option);
+        body.set('answer_version', String(record.expectedVersion));
+        body.set('save_token', record.token);
+        fetch(form.action, {
+          method: 'POST', body, credentials: 'same-origin',
+          headers: {'Accept': 'application/json'}, redirect: 'error', signal: controller.signal
+        }).then(async response => {
+          const type = (response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+          let payload = null;
+          if (type === 'application/json') {
+            try { payload = await response.json(); } catch (_) { payload = null; }
+          }
+          const status = form.querySelector('.save-status');
+          if (response.status === 401) {
+            terminalMessage = 'Your sign-in has expired. Sign in again; this answer is not yet confirmed.';
+            attemptEnded = true;
+            setStatus(status, 'failed', terminalMessage);
+            updateSummary();
+            window.location.assign(`${loginUrl}?next=${encodeURIComponent(window.location.pathname)}`);
+          } else if (response.status === 409 && payload && payload.error === 'answer_version_conflict') {
+            form.dataset.answerVersion = String(payload.current_version);
+            form.querySelector('[name="answer_version"]').value = String(payload.current_version);
+            if (form._queuedRecord) {
+              form._queuedRecord.expectedVersion = Number(payload.current_version);
+              form._queuedRecord.token = newToken();
+              const values = pending();
+              values[form.dataset.question] = form._queuedRecord;
+              storePending(values);
+            } else {
+              form._conflicted = true;
+              setStatus(status, 'failed', 'This answer changed in another tab. Select the answer you want and press Save answer to resolve it.');
+              const values = pending();
+              if (values[form.dataset.question]) values[form.dataset.question].state = 'conflict';
+              storePending(values);
+            }
+          } else if (response.status === 409 || response.status === 410) {
+            attemptEnded = true;
+            terminalMessage = response.status === 410
+              ? 'The exam expired or was closed. The server will finalize the attempt; pending answers may not have been saved.'
+              : 'This attempt is already finalized. Pending answers cannot be saved.';
+            setStatus(status, 'failed', terminalMessage);
+            updateSummary();
+          } else if (response.status === 403) {
+            form._conflicted = true;
+            setStatus(status, 'failed', 'The request was rejected by a security or access check. Refresh the page and sign in again if asked.');
+          } else if (response.status >= 500 || response.status === 408 || response.status === 429) {
+            scheduleRetry(form, record);
+          } else if (response.ok && payload && payload.saved === true
+              && String(payload.question_id) === String(form.dataset.question)
+              && payload.selected_option === record.option
+              && payload.save_token === record.token
+              && Number.isInteger(payload.answer_version)) {
+            clearRecord(form, record, payload.answer_version);
+            if (form._queuedRecord) {
+              form._queuedRecord.expectedVersion = payload.answer_version;
+              form._queuedRecord.token = newToken();
+              const values = pending();
+              values[form.dataset.question] = form._queuedRecord;
+              storePending(values);
+            }
+          } else if (response.ok) {
+            scheduleRetry(form, record);
+            setStatus(status, 'pending', 'The response was not a valid save confirmation. Retrying without clearing your answer.');
+          } else {
+            form._conflicted = true;
+            setStatus(status, 'failed', 'The answer was rejected. Choose an answer and press Save answer to try again.');
+            const values = pending();
+            if (values[form.dataset.question]) values[form.dataset.question].state = 'needs_action';
+            storePending(values);
+          }
+        }).catch(() => scheduleRetry(form, record)).finally(() => {
+          window.clearTimeout(timeoutId);
+          form._inFlight = false;
+          if (!form._retryTimer && form._queuedRecord && !attemptEnded) sendNext(form);
+          updateSummary();
+        });
+      };
+      document.querySelectorAll('.answer-form').forEach(form => {
+        form.dataset.wasConfirmed = form.dataset.confirmed;
+        form.addEventListener('submit', event => {
+          event.preventDefault();
+          const choice = form.querySelector('input[name="selected_option"]:checked');
+          if (!choice || attemptEnded) return;
+          const record = makeRecord(choice.value, Number(form.dataset.answerVersion || 0));
+          form._retryAnnounced = false;
+          form._conflicted = false;
+          form._terminal = false;
+          const values = pending();
+          values[form.dataset.question] = record;
+          storePending(values);
+          form._queuedRecord = record;
+          setStatus(form.querySelector('.save-status'), 'saving', 'Saving…');
+          sendNext(form);
+        });
+        form.addEventListener('change', event => {
+          if (!event.target.matches('input[name="selected_option"]') || attemptEnded) return;
+          const record = makeRecord(event.target.value, Number(form.dataset.answerVersion || 0));
+          form._retryAnnounced = false;
+          form._conflicted = false;
+          const values = pending();
+          values[form.dataset.question] = record;
+          storePending(values);
+          form._queuedRecord = record;
+          setStatus(form.querySelector('.save-status'), 'saving', 'Saving…');
+          sendNext(form);
+        });
+      });
+      const retryPending = () => {
+        const values = pending();
+        document.querySelectorAll('.answer-form').forEach(form => {
+          let record = values[form.dataset.question];
+          if (typeof record === 'string') {
+            record = makeRecord(record, Number(form.dataset.answerVersion || 0));
+            record.state = 'legacy_pending';
+            values[form.dataset.question] = record;
+            form._conflicted = true;
+            const oldChoice = Array.from(form.querySelectorAll('input[name="selected_option"]'))
+              .find(input => input.value === record.option);
+            if (oldChoice) oldChoice.checked = true;
+            setStatus(form.querySelector('.save-status'), 'pending', 'A pending answer from an older session needs confirmation. Select it and press Save answer.');
+            storePending(values);
+            return;
+          }
+          if (!record || typeof record !== 'object' || record.state || form._conflicted || form._inFlight || form._retryTimer) return;
+          const radio = Array.from(form.querySelectorAll('input[name="selected_option"]'))
+            .find(input => input.value === record.option);
+          if (!radio) return;
+          radio.checked = true;
+          form._queuedRecord = record;
+          sendNext(form);
+        });
+      };
+      reviewLink.addEventListener('click', event => {
+        const count = Object.keys(pending()).length;
+        if (count && !attemptEnded) {
+          event.preventDefault();
+          summary.textContent = `${count} answer${count === 1 ? ' is' : 's are'} awaiting confirmation. Wait for the saves to finish before reviewing submission.`;
+          summary.focus();
+        }
+      });
+      const questions = Array.from(document.querySelectorAll('.question[data-question-index]'));
+      const position = document.getElementById('question-position');
+      const prevButton = document.getElementById('prev-question');
+      const nextButton = document.getElementById('next-question');
+      let currentIndex = 0;
+      const showQuestion = (index, moveFocus) => {
+        if (!questions.length) return;
+        currentIndex = Math.max(0, Math.min(questions.length - 1, index));
+        questions.forEach((article, idx) => {
+          article.classList.toggle('is-hidden', idx !== currentIndex);
+        });
+        document.querySelectorAll('.qnav [data-question-index]').forEach(button => {
+          const isCurrent = Number(button.dataset.questionIndex) === currentIndex;
+          button.classList.toggle('is-current', isCurrent);
+          if (isCurrent) button.setAttribute('aria-current', 'true');
+          else button.removeAttribute('aria-current');
+        });
+        if (position) position.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+        if (prevButton) prevButton.disabled = currentIndex === 0;
+        if (nextButton) nextButton.disabled = currentIndex === questions.length - 1;
+        if (moveFocus) {
+          const heading = questions[currentIndex].querySelector('h2');
+          if (heading) heading.focus();
+        }
+      };
+      document.querySelectorAll('.qnav [data-question-index]').forEach(button => {
+        button.addEventListener('click', () => showQuestion(Number(button.dataset.questionIndex), true));
+      });
+      if (prevButton) prevButton.addEventListener('click', () => showQuestion(currentIndex - 1, true));
+      if (nextButton) nextButton.addEventListener('click', () => showQuestion(currentIndex + 1, true));
+      showQuestion(0, false);
+      document.querySelectorAll('.review-form').forEach(form => {
+        form.addEventListener('submit', event => {
+          event.preventDefault();
+          if (attemptEnded) return;
+          const button = form.querySelector('button[type="submit"]');
+          const markedField = form.querySelector('[name="marked"]');
+          const body = new FormData(form);
+          fetch(form.action, {
+            method: 'POST', body, credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}, redirect: 'error'
+          }).then(async response => {
+            const type = (response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+            let payload = null;
+            if (type === 'application/json') {
+              try { payload = await response.json(); } catch (_) { payload = null; }
+            }
+            if (response.status === 409 || response.status === 410) {
+              attemptEnded = true;
+              terminalMessage = response.status === 410
+                ? 'The exam expired or was closed. The server will finalize the attempt; pending answers may not have been saved.'
+                : 'This attempt is already finalized. Pending answers cannot be saved.';
+              updateSummary();
+              return;
+            }
+            if (!(response.ok && payload && payload.ok === true)) {
+              setStatus(form.closest('.question').querySelector('.save-status'), 'failed', 'The review mark could not be updated. Try again.');
+              return;
+            }
+            const flagged = payload.marked_for_review === true;
+            markedField.value = flagged ? 'false' : 'true';
+            button.setAttribute('aria-pressed', flagged ? 'true' : 'false');
+            button.textContent = flagged ? 'Remove review flag' : 'Flag for review';
+            const nav = navButton(payload.question_id);
+            if (nav) {
+              nav.classList.toggle('review', flagged);
+              labelNav(nav, nav.classList.contains('answered'), flagged);
+            }
+          }).catch(() => {
+            setStatus(form.closest('.question').querySelector('.save-status'), 'failed', 'The review mark could not be updated. Try again.');
+          });
+        });
+      });
+      retryPending();
+      window.setInterval(retryPending, 1000);
+      updateSummary();
+      const started = performance.now();
+      const tick = () => {
+        const remaining = Math.max(0, secondsFromServer - Math.floor((performance.now() - started) / 1000));
+        clock.textContent = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+        if (remaining === 0) {
+          notice.style.display = 'block';
+          if (!sent) {
+            sent = true;
+            fetch(timeoutForm.action, {method: 'POST', body: new FormData(timeoutForm), credentials: 'same-origin'})
+              .then(response => { if (response.ok) window.location.href = response.url; else throw new Error('timeout not confirmed'); })
+              .catch(() => {
+                window.setTimeout(() => { sent = false; tick(); }, timeoutRetryDelay);
+                timeoutRetryDelay = Math.min(timeoutRetryDelay * 2, 15000);
+              });
+          }
+        }
+      };
+      tick();
+      window.setInterval(tick, 500);
+    })();
+  </script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Attempt finalized | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Attempt finalized{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Examination attempt finalized</h1>
+  <p><strong>{{ attempt.exam.title }}</strong></p>
+  {% if attempt.status == "submitted" %}<p>Your examination was submitted successfully.</p>
+  {% elif attempt.status == "revoked" %}<p>The school closed this examination, so this attempt is locked.</p>
+  {% else %}<p>The examination deadline passed, so this attempt is locked.</p>{% endif %}
+  <p>Scores and results are not available in this phase.</p>
+  <a class="button" href="{% url 'accounts:student_dashboard' %}">Return to dashboard</a>
+</section>
+{% endblock %}

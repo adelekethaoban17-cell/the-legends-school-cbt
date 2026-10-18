@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}My published results | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}My published results{% endblock %}
+{% block content %}
+<section class="results-panel">
+  <h1>Published results</h1>
+  <p>Only results released by a school administrator appear here.</p>
+  {% if results %}
+    <div class="table-wrap"><table><thead><tr><th>Examination</th><th>Subject</th><th>Class</th><th>Score</th><th>Outcome</th></tr></thead><tbody>
+      {% for result in results %}<tr><td><a href="{% url 'results:student_result_detail' result.pk %}">{{ result.attempt.exam.title }}</a></td><td>{{ result.attempt.exam.assignment.subject.name }}</td><td>{{ result.attempt.exam.assignment.class_arm.code }}</td><td>{{ result.marks_awarded }}/{{ result.total_marks }} ({{ result.percentage }}%)</td><td>{% if result.passed %}Pass{% else %}Fail{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="empty">No results have been published to you yet.</div>{% endif %}
+  <p><a href="{% url 'accounts:student_dashboard' %}">Return to student dashboard</a></p>
+</section>
+{% endblock %}

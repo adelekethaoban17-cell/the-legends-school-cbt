@@ -1,0 +1,24 @@
+[Unit]
+Description=THE LEGENDS SCHOOL CBT web application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=the-legends
+Group=the-legends
+WorkingDirectory=/opt/the-legends-cbt
+EnvironmentFile=/etc/the-legends-cbt.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings_production
+ExecStart=/opt/the-legends-cbt/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3 --timeout 120 --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/the-legends-cbt
+
+[Install]
+WantedBy=multi-user.target

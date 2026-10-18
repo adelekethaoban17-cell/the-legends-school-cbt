@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Preview CSV import | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Review question import{% endblock %}
+{% block content %}
+<section class="preview-panel">
+  <h1>CSV import preview</h1>
+  {% if scope_subject and scope_class_level %}
+    <p>Import scope: {{ scope_subject.name }} · {{ scope_class_level.code }}</p>
+  {% endif %}
+  {% if confirmation_error %}<p class="preview-error" role="alert">{{ confirmation_error }}</p>{% endif %}
+  <p class="preview-summary{% if invalid_count %} invalid{% endif %}" role="status">
+    {{ valid_count }} valid row{{ valid_count|pluralize }}, {{ invalid_count }} invalid row{{ invalid_count|pluralize }}.
+    {% if invalid_count %}Correct the errors and upload the CSV again; no rows will be imported from an invalid batch.{% endif %}
+  </p>
+  {% if records %}
+    <div class="preview-table-wrap">
+      <table class="preview-table">
+        <thead><tr><th>CSV row</th><th>Question</th><th>Topic</th><th>Difficulty</th><th>Answer options</th><th>Correct option</th><th>Marks</th><th>Status and errors</th></tr></thead>
+        <tbody>
+          {% for record in records %}
+            <tr>
+              <td>{{ record.line }}</td>
+              <td>{{ record.values.question_text }}</td>
+              <td>{{ record.values.topic }}</td>
+              <td>{{ record.values.difficulty }}</td>
+              <td>
+                A. {{ record.values.option_a }}<br>
+                B. {{ record.values.option_b }}<br>
+                C. {{ record.values.option_c }}<br>
+                D. {{ record.values.option_d }}
+              </td>
+              <td>{{ record.values.correct_option }}</td>
+              <td>{{ record.values.default_marks }}</td>
+              <td>
+                {% if record.valid %}Valid{% else %}
+                  <ul class="preview-errors">
+                    {% for error in record.errors %}<li>{{ error }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  {% if batch_token and not invalid_count %}
+    <form method="post" class="confirm-actions">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="confirm">
+      <input type="hidden" name="batch_token" value="{{ batch_token }}">
+      <label class="confirm-check"><input type="checkbox" name="confirm_import" value="yes" required> I have reviewed this preview and want to import all {{ valid_count }} questions.</label>
+      <button type="submit">Confirm and import all rows</button>
+    </form>
+    <p>Confirmation rechecks the original uploaded file and current bank duplicates before saving the entire batch.</p>
+  {% endif %}
+  <p><a href="{% url 'exams:question_bank_import' %}">Upload another CSV</a> · <a href="{% url 'exams:question_bank' %}">Back to question bank</a></p>
+</section>
+{% endblock %}

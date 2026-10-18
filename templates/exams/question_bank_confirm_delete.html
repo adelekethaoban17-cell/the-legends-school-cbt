@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Remove bank question | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Question bank{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Remove bank question?</h1>
+  <p>{{ question.subject.name }} · {{ question.class_level.code }} · {{ question.topic }}</p>
+  <p>{{ question.question_text }}</p>
+  {% if in_use %}
+    <p>This question is attached to an exam and cannot be removed.</p>
+  {% else %}
+    <p>This cannot be undone.</p>
+    <form method="post">{% csrf_token %}<button type="submit">Remove question</button></form>
+  {% endif %}
+  <p><a href="{% url 'exams:question_bank' %}">Cancel</a></p>
+</section>
+{% endblock %}

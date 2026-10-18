@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}{{ result.attempt.exam.title }} | Result{% endblock %}
+{% block topbar_title %}Published result{% endblock %}
+{% block content %}
+<section class="result-panel">
+  <h1>{{ result.attempt.exam.title }}</h1>
+  <p>{{ result.attempt.exam.assignment.subject.name }} · {{ result.attempt.exam.assignment.class_arm.code }} · {{ result.attempt.exam.assignment.term }}</p>
+  <p class="score">{{ result.marks_awarded }} / {{ result.total_marks }} marks · {{ result.percentage }}% · {% if result.passed %}Pass{% else %}Fail{% endif %}</p>
+  <dl><dt>Questions</dt><dd>{{ result.total_questions }}</dd><dt>Correct answers</dt><dd>{{ result.correct_answers }}</dd><dt>Incorrect answers</dt><dd>{{ result.incorrect_answers }}</dd><dt>Unanswered</dt><dd>{{ result.unanswered_questions }}</dd><dt>Published</dt><dd>{{ result.published_at|date:"j M Y, H:i" }}</dd></dl>
+  <p>Correct answers and individual answer choices are not displayed.</p>
+  <p class="screen-only"><a href="{% url 'results:student_results' %}">All published results</a> · <a href="{% url 'accounts:student_dashboard' %}">Dashboard</a> · <button type="button" onclick="window.print()">Print result</button></p>
+</section>
+{% endblock %}

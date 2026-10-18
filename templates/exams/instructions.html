@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exam.title }} | Exam instructions{% endblock %}
+{% block topbar_title %}Examination instructions{% endblock %}
+{% block content %}
+<section class="exam-panel">
+  <p><a href="{% url 'accounts:student_dashboard' %}">← Student dashboard</a></p>
+  <h1>{{ exam.title }}</h1>
+  <p class="meta">{{ exam.assignment.subject.name }} · {{ exam.assignment.class_arm.code }} · {{ exam.assignment.term }}</p>
+  <p><strong>Duration:</strong> {{ exam.duration_minutes }} minutes<br><strong>Opens:</strong> {{ exam.opens_at|date:"D, j M Y, H:i" }}<br><strong>Closes:</strong> {{ exam.closes_at|date:"D, j M Y, H:i" }}</p>
+  <h2>Instructions</h2><div class="instructions">{{ exam.instructions }}</div>
+  {% if attempt.status == "in_progress" %}
+    <p>Your attempt is already in progress. Your saved answers will be restored.</p>
+    <a class="button" href="{% url 'exams:attempt' attempt.pk %}">Resume examination</a>
+  {% elif attempt %}
+    <p>This examination attempt has already been finalized. Answers and scores are not displayed here.</p>
+  {% elif can_start %}
+    <form method="post" action="{% url 'exams:start_attempt' exam.pk %}">{% csrf_token %}<button type="submit">I have read the instructions — start exam</button></form>
+  {% else %}
+    <p>This examination has not opened yet. Return when the scheduled opening time has arrived.</p>
+  {% endif %}
+</section>
+{% endblock %}

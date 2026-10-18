@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{% if exam %}Edit draft{% else %}Create exam{% endif %} | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}{% if exam %}Edit draft examination{% else %}Create examination{% endif %}{% endblock %}
+{% block content %}
+<section>
+  <h1>{% if exam %}Edit draft exam{% else %}Create Exam{% endif %}</h1>
+  <p>Choose one of your teaching assignments, set the schedule, and enter one or more questions. Publishing checks that questions and marks are valid.</p>
+  <form class="exam-editor" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<label for="{{ field.id_for_label }}">{{ field.label }} {{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</label>{% endfor %}
+    <section>
+      <h2>Questions</h2>
+      {{ formset.management_form }}
+      {{ formset.non_form_errors }}
+      <div class="exam-question-list" id="question-list">
+        {% for question_form in formset %}
+          <fieldset class="exam-question">
+            <legend>Question {{ forloop.counter }}</legend>
+            {{ question_form.non_field_errors }}
+            <div class="question-fields">
+              {% for field in question_form %}
+                {% if field.name != "DELETE" %}{% if field.is_hidden %}{{ field }}{% else %}<label for="{{ field.id_for_label }}">{{ field.label }} {{ field }}{{ field.errors }}</label>{% endif %}{% endif %}
+              {% endfor %}
+              {% if question_form.DELETE %}<label>{{ question_form.DELETE }} Remove this question</label>{% endif %}
+            </div>
+          </fieldset>
+        {% endfor %}
+      </div>
+      <button type="button" id="add-question">Add another question</button>
+      <template id="empty-question-template">
+        <fieldset class="exam-question">
+          <legend>Question</legend>
+          <div class="question-fields">
+            {% for field in formset.empty_form %}
+              {% if field.name != "DELETE" %}{% if field.is_hidden %}{{ field }}{% else %}<label for="{{ field.id_for_label }}">{{ field.label }} {{ field }}</label>{% endif %}{% endif %}
+            {% endfor %}
+            {% if formset.empty_form.DELETE %}<label>{{ formset.empty_form.DELETE }} Remove this question</label>{% endif %}
+          </div>
+        </fieldset>
+      </template>
+    </section>
+    <div class="form-actions">
+      <button type="submit">Save exam</button>
+      <a class="button" href="{% url 'exams:teacher_exams' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const addButton = document.getElementById("add-question");
+    const list = document.getElementById("question-list");
+    const total = document.getElementById("id_questions-TOTAL_FORMS");
+    const template = document.getElementById("empty-question-template");
+    addButton.addEventListener("click", () => {
+      const index = Number(total.value);
+      const item = template.content.cloneNode(true);
+      item.querySelectorAll("[name], [id], label[for]").forEach((element) => {
+        ["name", "id", "for"].forEach((attribute) => {
+          if (element.hasAttribute(attribute)) {
+            element.setAttribute(attribute, element.getAttribute(attribute).replaceAll("__prefix__", index));
+          }
+        });
+      });
+      list.appendChild(item);
+      total.value = index + 1;
+    });
+  })();
+</script>
+{% endblock %}

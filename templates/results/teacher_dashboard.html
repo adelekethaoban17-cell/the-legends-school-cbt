@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher results | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}Examination results{% endblock %}
+{% block content %}
+<section class="results-panel panel" aria-labelledby="teacher-results-title">
+  <div class="page-heading">
+    <div><p class="eyebrow">TEACHING WORKSPACE</p><h1 id="teacher-results-title">Class results</h1></div>
+    <a class="button button-outline" href="{% url 'accounts:teacher_dashboard' %}">← Teacher dashboard</a>
+  </div>
+  <p>Only exams attached to your teaching assignments are shown.</p>
+  {% for exam in exams %}<article class="exam-row"><div class="teacher-result-copy"><h2>{{ exam.title }}</h2><p>{{ exam.assignment.subject.name }} · {{ exam.assignment.class_arm.code }}</p></div><span class="status-badge info">{{ exam.result_count }} finalized result{{ exam.result_count|pluralize }}</span><a class="button button-small" href="{% url 'results:teacher_exam_summary' exam.pk %}">View summary and results</a></article>
+  {% empty %}<div class="empty"><strong>No examinations assigned</strong>Examinations for your teaching assignments will appear here after they are created.</div>{% endfor %}
+</section>
+{% endblock %}

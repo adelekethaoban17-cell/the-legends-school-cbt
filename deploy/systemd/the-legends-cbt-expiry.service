@@ -1,0 +1,19 @@
+[Unit]
+Description=Finalize and grade overdue THE LEGENDS SCHOOL CBT attempts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=the-legends
+Group=the-legends
+WorkingDirectory=/opt/the-legends-cbt
+EnvironmentFile=/etc/the-legends-cbt.env
+Environment=DJANGO_SETTINGS_MODULE=config.settings_production
+ExecStart=/opt/the-legends-cbt/.venv/bin/python /opt/the-legends-cbt/manage.py finalize_expired_attempts --batch-size 500
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/the-legends-cbt

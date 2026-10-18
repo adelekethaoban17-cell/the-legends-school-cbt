@@ -1,0 +1,11 @@
+[Unit]
+Description=Run CBT expiry processing every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+Persistent=true
+AccuracySec=5s
+Unit=the-legends-cbt-expiry.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role|capfirst }} overview | THE LEGENDS SCHOOL CBT{% endblock %}
+{% block topbar_title %}{% if role == "teacher" %}Teacher workspace{% else %}Administrator overview{% endif %}{% endblock %}
+{% block content %}
+<div class="dashboard-intro">
+  <div><p class="eyebrow">{{ role|capfirst }} workspace</p><h1>{% if role == "teacher" %}Good day, {{ request.user.first_name|default:request.user.username }}{% else %}School overview{% endif %}</h1><p>{% if role == "teacher" %}Your classes, examinations and result access in one place.{% else %}A live view of the school's academic and examination records.{% endif %}</p></div>
+  <div class="intro-aside">Signed in as<br><strong>{{ request.user.get_full_name|default:request.user.username }}</strong></div>
+</div>
+
+{% if role == "teacher" %}
+  <section class="stats" aria-label="Teaching summary">
+    <article class="stat-card"><span class="stat-label">Assigned classes</span><strong class="stat-value">{{ class_count }}</strong><span class="stat-foot">Across your active teaching assignments</span></article>
+    <article class="stat-card"><span class="stat-label">Subjects</span><strong class="stat-value">{{ subject_count }}</strong><span class="stat-foot">Subjects assigned to you</span></article>
+    <article class="stat-card"><span class="stat-label">Examinations</span><strong class="stat-value">{{ teacher_exams.count }}</strong><span class="stat-foot">Draft, published and closed</span></article>
+    <article class="stat-card"><span class="stat-label">Draft exams</span><strong class="stat-value">{{ exam_status.draft }}</strong><span class="stat-foot">Ready for question review</span></article>
+  </section>
+
+  <div class="section-heading"><div><h2>Your teaching assignments</h2></div><a href="{% url 'results:teacher_dashboard' %}">View results access →</a></div>
+  <section class="dashboard-grid" aria-label="Teaching assignments">
+    {% for assignment in assignments %}
+      <article class="panel assignment-card"><div class="assignment-mark" aria-hidden="true">{{ assignment.subject.code|slice:":2" }}</div><div><h3>{{ assignment.subject.name }}</h3><p>{{ assignment.class_arm.code }} <span>·</span> {{ assignment.term }}</p><span class="status-badge info">Assigned</span></div></article>
+    {% empty %}<div class="empty"><strong>No teaching assignments yet</strong>Contact an administrator to connect your teacher account to a class and subject.</div>{% endfor %}
+  </section>
+
+  <section class="panel dashboard-section">
+    <div class="panel-heading"><div><h2>Examination management</h2><p>Create exams for your assigned classes and review their status.</p></div><a class="button" href="{% url 'exams:teacher_exam_create' %}">＋ Create examination</a></div>
+    {% if teacher_exams %}
+      <div class="table-wrap"><table><thead><tr><th>Examination</th><th>Class &amp; subject</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {% for exam in teacher_exams %}
+          <tr><td><strong>{{ exam.title }}</strong></td><td>{{ exam.assignment.class_arm.code }} · {{ exam.assignment.subject.name }}<br><span class="muted">{{ exam.assignment.term }}</span></td><td>{{ exam.opens_at|date:"j M Y, H:i" }}<br><span class="muted">to {{ exam.closes_at|date:"j M Y, H:i" }}</span></td><td><span class="status-badge {% if exam.status == 'draft' %}warning{% elif exam.status == 'published' %}success{% else %}danger{% endif %}">{{ exam.get_status_display }}</span></td><td>{% if exam.status == "draft" %}<a class="button button-small secondary" href="{% url 'exams:teacher_exam_edit' exam.pk %}">Edit draft</a>{% else %}<a class="button button-small secondary" href="{% url 'results:teacher_exam_summary' exam.pk %}">View results</a>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody></table></div>
+    {% else %}<div class="empty"><strong>No examinations yet</strong>Create your first examination for one of your assigned classes. Drafts remain private until approved and published.</div>{% endif %}
+    <div class="dashboard-actions"><a class="button button-outline" href="{% url 'exams:teacher_exams' %}">All examinations</a><a class="button button-outline" href="{% url 'exams:question_bank' %}">Open question bank</a></div>
+  </section>
+{% elif role == "administrator" %}
+  <section class="stats" aria-label="School records summary">
+    <article class="stat-card"><span class="stat-label">Student accounts</span><strong class="stat-value">{{ counts.students }}</strong><span class="stat-foot">Registered student profiles</span></article>
+    <article class="stat-card"><span class="stat-label">Teaching staff</span><strong class="stat-value">{{ counts.teachers }}</strong><span class="stat-foot">Teacher profiles</span></article>
+    <article class="stat-card"><span class="stat-label">Classes</span><strong class="stat-value">{{ counts.classes }}</strong><span class="stat-foot">Class arms in the school</span></article>
+    <article class="stat-card"><span class="stat-label">Active enrollments</span><strong class="stat-value">{{ counts.enrollments }}</strong><span class="stat-foot">Current student placements</span></article>
+    <article class="stat-card"><span class="stat-label">Examinations</span><strong class="stat-value">{{ counts.exams }}</strong><span class="stat-foot">All examination records</span></article>
+    <article class="stat-card"><span class="stat-label">Results</span><strong class="stat-value">{{ counts.results }}</strong><span class="stat-foot">Processed result records</span></article>
+  </section>
+
+  <div class="section-heading"><div><h2>School administration</h2></div><span class="status-badge info">Authorized administrator</span></div>
+  <section class="panel dashboard-section">
+    <div class="panel-heading"><div><h2>Student onboarding</h2><p>Register a class list and enroll students in a selected term.</p></div></div>
+    <div class="onboarding-banner"><div><span class="onboarding-kicker">CSV STUDENT IMPORT</span><h3>Bring a class list into the portal</h3><p>Review each row before import. Existing accounts are protected from overwrite.</p></div><a class="button" href="{% url 'accounts:bulk_student_registration' %}">Open bulk registration →</a></div>
+  </section>
+
+  <section class="panel dashboard-section">
+    <div class="panel-heading"><div><h2>Manage school records</h2><p>Open the relevant administration area to review or update records.</p></div></div>
+    <div class="action-grid">
+      <a class="action-tile" href="{% url 'admin:auth_user_changelist' %}"><span class="action-tile-icon">◎</span><span><strong>Students &amp; staff</strong><small>{{ counts.students }} students · {{ counts.teachers }} teachers</small></span></a>
+      <a class="action-tile" href="{% url 'admin:academics_academicsession_changelist' %}"><span class="action-tile-icon">▦</span><span><strong>Sessions &amp; terms</strong><small>{{ counts.sessions }} academic sessions</small></span></a>
+      <a class="action-tile" href="{% url 'admin:academics_classarm_changelist' %}"><span class="action-tile-icon">▤</span><span><strong>Classes</strong><small>{{ counts.classes }} class arms</small></span></a>
+      <a class="action-tile" href="{% url 'admin:academics_subject_changelist' %}"><span class="action-tile-icon">◈</span><span><strong>Subjects</strong><small>{{ counts.subjects }} active subjects</small></span></a>
+      <a class="action-tile" href="{% url 'admin:academics_teacherassignment_changelist' %}"><span class="action-tile-icon">⇄</span><span><strong>Teacher assignments</strong><small>Classes, terms and subjects</small></span></a>
+      <a class="action-tile" href="{% url 'admin:academics_studentenrollment_changelist' %}"><span class="action-tile-icon">↗</span><span><strong>Student enrollments</strong><small>Review current class placement</small></span></a>
+      <a class="action-tile" href="{% url 'admin:exams_exam_changelist' %}"><span class="action-tile-icon">▣</span><span><strong>Examinations</strong><small>{{ counts.exams }} exam records</small></span></a>
+      <a class="action-tile" href="{% url 'admin:results_result_changelist' %}"><span class="action-tile-icon">▥</span><span><strong>Results &amp; publication</strong><small>{{ counts.results }} result records</small></span></a>
+    </div>
+    <p class="help">Student password resets are managed from the user record in Django Admin. Students cannot change their own passwords.</p>
+  </section>
+{% endif %}
+{% if role == "administrator" %}<p><a class="button button-outline" href="{% url 'accounts:password_change' %}">Change administrator password</a></p>{% endif %}
+{% endblock %}
